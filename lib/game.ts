@@ -17,13 +17,6 @@ export const STAGES = [
   { name: "Champion", err: 0.06 },
 ];
 
-export const THEMES = [
-  { id: "calm", label: "Calm" },
-  { id: "fired", label: "Fired up" },
-  { id: "cozy", label: "Cozy" },
-  { id: "midnight", label: "Midnight" },
-];
-
 export function winner(b: Cell[]): { s: Sym; line: number[] } | null {
   for (const l of LINES) {
     const v = b[l[0]];
@@ -32,25 +25,29 @@ export function winner(b: Cell[]): { s: Sym; line: number[] } | null {
   return null;
 }
 
-function minimax(b: Cell[], s: Sym): { score: number; move: number } {
+const freeCells = (b: Cell[]) => b.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+
+function minimax(b: Cell[], s: Sym, me: Sym): { score: number; move: number } {
   const w = winner(b);
-  if (w) return { score: w.s === "O" ? 10 : -10, move: -1 };
-  const free = b.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+  if (w) return { score: w.s === me ? 10 : -10, move: -1 };
+  const free = freeCells(b);
   if (!free.length) return { score: 0, move: -1 };
   let best: { score: number; move: number } | null = null;
   for (const i of free) {
     b[i] = s;
-    const r = minimax(b, s === "O" ? "X" : "O");
+    const r = minimax(b, s === "X" ? "O" : "X", me);
     b[i] = null;
-    if (!best || (s === "O" && r.score > best.score) || (s === "X" && r.score < best.score)) {
-      best = { score: r.score, move: i };
-    }
+    const better = !best || (s === me ? r.score > best.score : r.score < best.score);
+    if (better) best = { score: r.score, move: i };
   }
   return best as { score: number; move: number };
 }
 
+/** Best move for `sym` (used for hints and the computer). */
+export const bestMove = (b: Cell[], sym: Sym) => minimax(b.slice(), sym, sym).move;
+
 export function cpuMove(b: Cell[], err: number): number {
-  const free = b.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+  const free = freeCells(b);
   if (Math.random() < err) return free[Math.floor(Math.random() * free.length)];
-  return minimax(b.slice(), "O").move;
+  return bestMove(b, "O");
 }
